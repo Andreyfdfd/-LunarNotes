@@ -2,6 +2,8 @@ package lunar.notes.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import lunar.notes.domain.Note
 import lunar.notes.domain.NoteRepository
@@ -45,13 +47,66 @@ abstract class NotesDao {
     }
 }
 
-@Database(entities = [NoteRow::class], version = 1, exportSchema = true)
+@Entity(tableName = "folders")
+data class FolderRow(@PrimaryKey val id: String, val name: String)
+
+@Entity(tableName = "tags")
+data class TagRow(@PrimaryKey val id: String, val name: String)
+
+@Entity(tableName = "note_folders", foreignKeys = [
+    ForeignKey(entity = NoteRow::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE),
+    ForeignKey(entity = FolderRow::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.CASCADE)
+], indices = [Index("folderId")])
+data class NoteFolderRow(@PrimaryKey val noteId: String, val folderId: String)
+
+@Entity(tableName = "note_tags", primaryKeys = ["noteId", "tagId"], foreignKeys = [
+    ForeignKey(entity = NoteRow::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE),
+    ForeignKey(entity = TagRow::class, parentColumns = ["id"], childColumns = ["tagId"], onDelete = ForeignKey.CASCADE)
+], indices = [Index("tagId")])
+data class NoteTagRow(val noteId: String, val tagId: String)
+
+@Dao
+interface OrganizationDao {
+    @Query("SELECT * FROM folders ORDER BY name")
+    fun folders(): Flow<List<FolderRow>>
+    @Query("SELECT * FROM tags ORDER BY name")
+    fun tags(): Flow<List<TagRow>>
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun addFolder(folder: FolderRow)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun addTag(tag: TagRow)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun assignFolder(link: NoteFolderRow)
+    @Query("DELETE FROM note_folders WHERE noteId = :noteId")
+    suspend fun clearFolder(noteId: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun attachTag(link: NoteTagRow)
+    @Query("DELETE FROM note_tags WHERE noteId = :noteId AND tagId = :tagId")
+    suspend fun detachTag(noteId: String, tagId: String)
+    @Query("SELECT * FROM note_folders")
+    fun folderLinks(): Flow<List<NoteFolderRow>>
+    @Query("SELECT * FROM note_tags")
+    fun tagLinks(): Flow<List<NoteTagRow>>
+}
+
+@Database(entities = [NoteRow::class, FolderRow::class, TagRow::class, NoteFolderRow::class, NoteTagRow::class], version = 2, exportSchema = true)
 abstract class NotesDatabase : RoomDatabase() {
     abstract fun notes(): NotesDao
+    abstract fun organization(): OrganizationDao
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS folders (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS tags (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS note_folders (noteId TEXT NOT NULL PRIMARY KEY, folderId TEXT NOT NULL, FOREIGN KEY(noteId) REFERENCES notes(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(folderId) REFERENCES folders(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_note_folders_folderId ON note_folders(folderId)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS note_tags (noteId TEXT NOT NULL, tagId TEXT NOT NULL, PRIMARY KEY(noteId, tagId), FOREIGN KEY(noteId) REFERENCES notes(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(tagId) REFERENCES tags(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_note_tags_tagId ON note_tags(tagId)")
+            }
+        }
         @Volatile private var instance: NotesDatabase? = null
         fun open(context: Context): NotesDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, NotesDatabase::class.java, "lunar-notes.db").build().also { instance = it }
+            instance ?: Room.databaseBuilder(context.applicationContext, NotesDatabase::class.java, "lunar-notes.db").addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
     }
 }
