@@ -1,1 +1,19 @@
-<resources><string name="app_name">Lunar Notes</string><string name="foundation">Foundation preview — note storage is not implemented yet.</string></resources>
+<resources>
+    <string name="app_name">Lunar Notes</string>
+    <string name="search">Search notes</string>
+    <string name="new_note">New note</string>
+    <string name="trash">Trash</string>
+    <string name="notes">Notes</string>
+    <string name="title">Title</string>
+    <string name="body">Note</string>
+    <string name="back">Back</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="restore">Restore</string>
+    <string name="delete">Move to trash</string>
+    <string name="empty">No notes</string>
+    <string name="untitled">Untitled</string>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved</string>
+    <string name="save_error">Save failed. Try again.</string>
+</resources>
