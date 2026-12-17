@@ -23,6 +23,12 @@ try {
     }
     $branch = git branch --show-current
     if ($branch -ne 'feature/android-foundation') { throw 'Unexpected branch' }
+    Stage 10 'Checking clean worktree and creating rollback reference'
+    $dirty = git status --porcelain --untracked-files=no
+    if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Tracked worktree must be clean.' }
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    Invoke-Checked 'git' @('branch',"backup/rework-$stamp")
+    Invoke-Checked 'git' @('pull','--ff-only','origin','feature/android-foundation')
     Stage 15 'Building and validating'
     Invoke-Checked $Gradle @(':core:domain:test',':app:assembleDebug',':app:assembleDebugAndroidTest',':app:lintDebug','--max-workers=4','--console=plain')
     Stage 65 'Checking connected Android device'
