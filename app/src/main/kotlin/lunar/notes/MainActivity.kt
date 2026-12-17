@@ -10,6 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +73,9 @@ class MainActivity : ComponentActivity() {
                 var clearRequested by remember { mutableStateOf(false) }
                 var settings by remember { mutableStateOf(false) }
                 var foldersPage by rememberSaveable { mutableStateOf(false) }
+                val preferences = remember { getSharedPreferences("lunar-ui", MODE_PRIVATE) }
+                var motion by remember { mutableStateOf(preferences.getBoolean("motion", true)) }
+                val headerAlpha by animateFloatAsState(targetValue = if (busy) 0.65f else 1f, animationSpec = tween(if (motion) 150 else 0), label = "header")
                 val ru = java.util.Locale.getDefault().language == "ru"
                 fun tr(r: String, e: String) = if (ru) r else e
                 var error by remember { mutableStateOf(false) }
@@ -241,7 +247,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().graphicsLayer { alpha = headerAlpha }, verticalAlignment = Alignment.CenterVertically) {
                             Text(if (editing != null) tr("Редактор", "Editor") else if (settings) tr("Настройки", "Settings") else if (trash) stringResource(R.string.trash) else if (foldersPage) stringResource(R.string.folders) else stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                             if (editing == null) TextButton(onClick = { settings = !settings }) { Text("⚙") }
                         }
@@ -274,6 +280,10 @@ class MainActivity : ComponentActivity() {
                                     OutlinedButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
                                     Text(tr("Восстановление доступно только в пустой базе.", "Restore is available only in an empty database."), style = MaterialTheme.typography.bodySmall)
                                 }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr("Анимации", "Animations"), Modifier.weight(1f))
+                                Switch(checked = motion, onCheckedChange = { motion = it; preferences.edit().putBoolean("motion", it).apply() })
                             }
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { settings = false }) { Text(stringResource(R.string.back)) }
