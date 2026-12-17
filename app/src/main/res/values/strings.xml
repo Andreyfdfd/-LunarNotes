@@ -16,4 +16,5 @@
     <string name="saving">Saving…</string>
     <string name="saved">Saved</string>
     <string name="save_error">Save failed. Try again.</string>
+    <string name="save">Save</string>
 </resources>
