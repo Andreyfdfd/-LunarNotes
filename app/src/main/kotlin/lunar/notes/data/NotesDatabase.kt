@@ -67,6 +67,15 @@ data class NoteTagRow(val noteId: String, val tagId: String)
 
 @Dao
 interface OrganizationDao {
+    @Query("UPDATE folders SET name = :name WHERE id = :id")
+    suspend fun renameFolder(id: String, name: String)
+    @Query("UPDATE tags SET name = :name WHERE id = :id")
+    suspend fun renameTag(id: String, name: String)
+    @Query("DELETE FROM folders WHERE id = :id")
+    suspend fun deleteFolder(id: String)
+    @Query("DELETE FROM tags WHERE id = :id")
+    suspend fun deleteTag(id: String)
+
     @Query("SELECT * FROM folders ORDER BY name")
     fun folders(): Flow<List<FolderRow>>
     @Query("SELECT * FROM tags ORDER BY name")
