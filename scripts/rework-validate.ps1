@@ -39,6 +39,8 @@ try {
     Invoke-Checked $Adb @('-s',$serial,'install','-r',(Join-Path $Root 'app\build\outputs\apk\debug\app-debug.apk'))
     Stage 85 'Running instrumentation tests'
     Invoke-Checked $Gradle @(':app:connectedDebugAndroidTest','--max-workers=4','--console=plain')
+    Stage 92 'Reinstalling application after instrumentation cleanup'
+    Invoke-Checked $Adb @('-s',$serial,'install','-r',(Join-Path $Root 'app\build\outputs\apk\debug\app-debug.apk'))
     Stage 95 'Launching Lunar Notes'
     Invoke-Checked $Adb @('-s',$serial,'shell','am','start','-n','lunar.notes/.MainActivity')
     Stage 100 'Validation completed'
