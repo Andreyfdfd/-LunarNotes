@@ -9,6 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -65,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 var deleteRequest by remember { mutableStateOf<String?>(null) }
                 var clearRequested by remember { mutableStateOf(false) }
                 var settings by remember { mutableStateOf(false) }
+                var foldersPage by rememberSaveable { mutableStateOf(false) }
                 val ru = java.util.Locale.getDefault().language == "ru"
                 fun tr(r: String, e: String) = if (ru) r else e
                 var error by remember { mutableStateOf(false) }
@@ -230,14 +235,16 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = { deleteRequest = null; clearRequested = false }) { Text(tr("Отмена", "Cancel")) } }
                     )
                 }
-                BackHandler(editing != null || trash || settings) {
-                    if (editing != null) save(true) else if (settings) settings = false else trash = false
+                BackHandler(editing != null || trash || settings || foldersPage) {
+                    if (editing != null) save(true) else if (settings) settings = false else { trash = false; foldersPage = false }
                 }
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.primary)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (editing != null) tr("Редактор", "Editor") else if (trash) stringResource(R.string.trash) else if (foldersPage) stringResource(R.string.folders) else stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                            if (editing == null) TextButton(onClick = { settings = !settings }) { Text("⚙") }
+                        }
                         if (error) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
                         if (backupDone && !error) Text(stringResource(R.string.backup_done))
                         if (editing != null) {
@@ -251,7 +258,7 @@ class MainActivity : ComponentActivity() {
                                 label = { Text(stringResource(R.string.body)) }, enabled = !busy)
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(enabled = !busy && !trash, onClick = {
+                                if (!trash && !foldersPage) Button(enabled = !busy, onClick = {
                                     busy = true
                                     scope.launch {
                                         try {
@@ -262,26 +269,23 @@ class MainActivity : ComponentActivity() {
                                         finally { busy = false }
                                     }
                                 }) { Text(stringResource(R.string.new_note)) }
-                                TextButton(onClick = { trash = !trash; error = false }) {
-                                    Text(stringResource(if (trash) R.string.notes else R.string.trash))
-                                }
+
                             }
                             if (settings) Row {
                                 TextButton(enabled = !busy, onClick = { exportLauncher.launch("LunarNotes-backup.json") }) { Text(stringResource(R.string.backup_export)) }
                                 TextButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { settings = !settings }) { Text(tr("Настройки", "Settings")) }
                                 if (trash && deleted.isNotEmpty()) TextButton(enabled = !busy, onClick = { clearRequested = true }) { Text(tr("Очистить корзину", "Empty trash")) }
                             }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.search)) }, singleLine = true)
-                            Row {
+                            if (foldersPage) Row {
                                 TextButton(onClick = { renameId = null; newName = ""; createKind = "folder" }) { Text(stringResource(R.string.new_folder)) }
                                 TextButton(onClick = { newName = ""; createKind = "tag" }) { Text(stringResource(R.string.new_tag)) }
                                 TextButton(onClick = { filtersOpen = !filtersOpen }) { Text(stringResource(R.string.filters)) }
                             }
-                            if (filtersOpen) {
+                            if (!trash && (filtersOpen || foldersPage)) {
                                 LazyColumn(Modifier.heightIn(max = 180.dp)) {
                                     item { TextButton(onClick = { folderFilter = null; tagFilter = null }) { Text(stringResource(R.string.all_notes)) } }
                                     items(folders, key = { "f:" + it.id }) { folder ->
@@ -302,21 +306,21 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { sortTitle = !sortTitle }) { Text(stringResource(if (sortTitle) R.string.sort_title else R.string.sort_recent)) }
                             }
                             val filtered = (if (trash) deleted else active).filter {
-                                (folderFilter == null || folderLinks.any { link -> link.noteId == it.id && link.folderId == folderFilter }) &&
-                                (tagFilter == null || tagLinks.any { link -> link.noteId == it.id && link.tagId == tagFilter }) && (
+                                (trash || folderFilter == null || folderLinks.any { link -> link.noteId == it.id && link.folderId == folderFilter }) &&
+                                (trash || tagFilter == null || tagLinks.any { link -> link.noteId == it.id && link.tagId == tagFilter }) && (
                                 it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true))
                             }
                             val rows = if (sortTitle) filtered.sortedWith(compareByDescending<NoteRow> { it.pinned }.thenBy { it.title.lowercase() }) else filtered
-                            if (rows.isEmpty()) Text(stringResource(R.string.empty))
+                            if (rows.isEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) { Text(stringResource(R.string.empty), color = Color(0xFFB8B8C0)) }
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(rows, key = { it.id }) { row ->
                                     val note = row.domain()
-                                    Card(Modifier.fillMaxWidth()) {
+                                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF19191D))) {
                                         Column(Modifier.padding(12.dp)) {
-                                            TextButton(enabled = !trash && !busy, onClick = { open(note) }) {
-                                                Text(note.title.ifBlank { stringResource(R.string.untitled) })
+                                            Column(Modifier.fillMaxWidth().clickable(enabled = !trash && !busy) { open(note) }.padding(vertical = 8.dp)) {
+                                                Text(note.title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                Text(note.body.take(180), maxLines = 3, overflow = TextOverflow.Ellipsis, color = Color(0xFFB8B8C0))
                                             }
-                                            Text(note.body.take(180), maxLines = 3)
                                             if (!trash) TextButton(onClick = { organize = note }) { Text(stringResource(R.string.organize)) }
                                             Row {
                                                 if (!trash) TextButton(enabled = !busy, onClick = {
@@ -345,6 +349,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                            }
+                            NavigationBar(containerColor = Color(0xFF19191D)) {
+                                NavigationBarItem(selected = !trash && !foldersPage, onClick = { trash = false; foldersPage = false; filtersOpen = false; folderFilter = null; tagFilter = null; query = "" }, icon = { Text("▤") }, label = { Text(stringResource(R.string.notes)) })
+                                NavigationBarItem(selected = foldersPage, onClick = { trash = false; foldersPage = true; query = "" }, icon = { Text("▱") }, label = { Text(stringResource(R.string.folders)) })
+                                NavigationBarItem(selected = trash, onClick = { trash = true; foldersPage = false; query = "" }, icon = { Text("♜") }, label = { Text(stringResource(R.string.trash)) })
                             }
                         }
                     }
