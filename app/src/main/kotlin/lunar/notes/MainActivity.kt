@@ -61,6 +61,12 @@ class MainActivity : ComponentActivity() {
                 var body by rememberSaveable { mutableStateOf("") }
                 var editingId by rememberSaveable { mutableStateOf<String?>(null) }
                 var busy by remember { mutableStateOf(false) }
+                var closeRequested by remember { mutableStateOf(false) }
+                var deleteRequest by remember { mutableStateOf<String?>(null) }
+                var clearRequested by remember { mutableStateOf(false) }
+                var settings by remember { mutableStateOf(false) }
+                val ru = java.util.Locale.getDefault().language == "ru"
+                fun tr(r: String, e: String) = if (ru) r else e
                 var error by remember { mutableStateOf(false) }
                 fun open(note: Note) {
                     editing = note
@@ -71,7 +77,7 @@ class MainActivity : ComponentActivity() {
                 }
                 fun save(close: Boolean) {
                     val old = editing ?: return
-                    if (busy) return
+                    if (busy) { if (close) closeRequested = true; return }
                     busy = true
                     error = false
                     scope.launch {
@@ -79,12 +85,13 @@ class MainActivity : ComponentActivity() {
                             val next = old.edit(title, body, System.currentTimeMillis())
                             if (next != old && !repo.save(next, old.revision)) error = true
                             else {
-                                editing = if (close) null else next
-                                if (close) editingId = null
+                                val finish = close || closeRequested
+                                editing = if (finish) null else next
+                                if (finish) editingId = null
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (e: Exception) { error = true }
-                        finally { busy = false }
+                        finally { busy = false; closeRequested = false }
                     }
                 }
                 LaunchedEffect(editingId) {
@@ -208,8 +215,23 @@ class MainActivity : ComponentActivity() {
                         backupDone = true
                     }
                 }
-                BackHandler(editing != null || trash) {
-                    if (editing != null) save(true) else trash = false
+                if (deleteRequest != null || clearRequested) {
+                    AlertDialog(
+                        onDismissRequest = { deleteRequest = null; clearRequested = false },
+                        title = { Text(tr("Удалить навсегда?", "Delete permanently?")) },
+                        text = { Text(tr("Это действие нельзя отменить.", "This cannot be undone.")) },
+                        confirmButton = { TextButton(enabled = !busy, onClick = {
+                            val id = deleteRequest
+                            val all = clearRequested
+                            deleteRequest = null
+                            clearRequested = false
+                            changeOrg { if (all) dao.emptyTrash() else if (id != null) dao.permanentlyDelete(id) }
+                        }) { Text(tr("Удалить", "Delete")) } },
+                        dismissButton = { TextButton(onClick = { deleteRequest = null; clearRequested = false }) { Text(tr("Отмена", "Cancel")) } }
+                    )
+                }
+                BackHandler(editing != null || trash || settings) {
+                    if (editing != null) save(true) else if (settings) settings = false else trash = false
                 }
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp),
@@ -221,7 +243,7 @@ class MainActivity : ComponentActivity() {
                         if (editing != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.back)) }
-                                Button(onClick = { save(false) }, enabled = !busy) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
+                                Button(onClick = { save(true) }, enabled = !busy) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
                             }
                             OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.title)) }, singleLine = true, enabled = !busy)
@@ -244,9 +266,13 @@ class MainActivity : ComponentActivity() {
                                     Text(stringResource(if (trash) R.string.notes else R.string.trash))
                                 }
                             }
-                            Row {
+                            if (settings) Row {
                                 TextButton(enabled = !busy, onClick = { exportLauncher.launch("LunarNotes-backup.json") }) { Text(stringResource(R.string.backup_export)) }
                                 TextButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { settings = !settings }) { Text(tr("Настройки", "Settings")) }
+                                if (trash && deleted.isNotEmpty()) TextButton(enabled = !busy, onClick = { clearRequested = true }) { Text(tr("Очистить корзину", "Empty trash")) }
                             }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.search)) }, singleLine = true)
@@ -303,6 +329,7 @@ class MainActivity : ComponentActivity() {
                                                         finally { busy = false }
                                                     }
                                                 }) { Text(stringResource(if (note.pinned) R.string.unpin else R.string.pin)) }
+                                                if (trash) TextButton(enabled = !busy, onClick = { deleteRequest = note.id }) { Text(tr("Удалить навсегда", "Delete forever")) }
                                                 TextButton(enabled = !busy, onClick = {
                                                     busy = true
                                                     scope.launch {
