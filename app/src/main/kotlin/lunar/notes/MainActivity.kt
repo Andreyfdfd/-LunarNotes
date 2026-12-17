@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dao = NotesDatabase.open(this).notes()
         val repo = RoomNoteRepository(dao)
+        val backup = BackupEngine(NotesDatabase.open(this))
         val org = NotesDatabase.open(this).organization()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -172,6 +177,37 @@ class MainActivity : ComponentActivity() {
                         },
                         confirmButton = { TextButton(onClick = { organize = null }) { Text(stringResource(R.string.back)) } })
                 }
+                var backupDone by remember { mutableStateOf(false) }
+                val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                    if (uri != null) changeOrg {
+                        backupDone = false
+                        val data = backup.export()
+                        withContext(Dispatchers.IO) {
+                            requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(data.toByteArray(Charsets.UTF_8)) }
+                        }
+                        backupDone = true
+                    }
+                }
+                val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) changeOrg {
+                        backupDone = false
+                        val data = withContext(Dispatchers.IO) {
+                            requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                                val output = java.io.ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var count = input.read(buffer)
+                                while (count != -1) {
+                                    require(output.size() + count <= 32 * 1024 * 1024)
+                                    output.write(buffer, 0, count)
+                                    count = input.read(buffer)
+                                }
+                                output.toString("UTF-8")
+                            }
+                        }
+                        backup.restoreIntoEmptyDatabase(data)
+                        backupDone = true
+                    }
+                }
                 BackHandler(editing != null || trash) {
                     if (editing != null) save(true) else trash = false
                 }
@@ -181,6 +217,7 @@ class MainActivity : ComponentActivity() {
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.primary)
                         if (error) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
+                        if (backupDone && !error) Text(stringResource(R.string.backup_done))
                         if (editing != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.back)) }
@@ -206,6 +243,10 @@ class MainActivity : ComponentActivity() {
                                 TextButton(onClick = { trash = !trash; error = false }) {
                                     Text(stringResource(if (trash) R.string.notes else R.string.trash))
                                 }
+                            }
+                            Row {
+                                TextButton(enabled = !busy, onClick = { exportLauncher.launch("LunarNotes-backup.json") }) { Text(stringResource(R.string.backup_export)) }
+                                TextButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
                             }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.search)) }, singleLine = true)
