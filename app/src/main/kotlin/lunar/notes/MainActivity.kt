@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -35,12 +37,14 @@ class MainActivity : ComponentActivity() {
                 var trash by remember { mutableStateOf(false) }
                 var query by remember { mutableStateOf("") }
                 var editing by remember { mutableStateOf<Note?>(null) }
-                var title by remember { mutableStateOf("") }
-                var body by remember { mutableStateOf("") }
+                var title by rememberSaveable { mutableStateOf("") }
+                var body by rememberSaveable { mutableStateOf("") }
+                var editingId by rememberSaveable { mutableStateOf<String?>(null) }
                 var busy by remember { mutableStateOf(false) }
                 var error by remember { mutableStateOf(false) }
                 fun open(note: Note) {
                     editing = note
+                    editingId = note.id
                     title = note.title
                     body = note.body
                     error = false
@@ -56,10 +60,28 @@ class MainActivity : ComponentActivity() {
                             if (next != old && !repo.save(next, old.revision)) error = true
                             else {
                                 editing = if (close) null else next
+                                if (close) editingId = null
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (e: Exception) { error = true }
                         finally { busy = false }
+                    }
+                }
+                LaunchedEffect(editingId) {
+                    val id = editingId
+                    if (id != null && editing == null) {
+                        try {
+                            editing = repo.get(id)
+                            if (editing == null) { editingId = null; error = true }
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) { error = true }
+                    }
+                }
+                LaunchedEffect(editing?.id, editing?.revision, title, body, busy, error) {
+                    val note = editing
+                    if (note != null && !busy && !error && (title != note.title || body != note.body)) {
+                        delay(600)
+                        save(false)
                     }
                 }
                 BackHandler(editing != null || trash) {
