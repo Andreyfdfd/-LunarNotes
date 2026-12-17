@@ -16,4 +16,5 @@
     <string name="saving">Сохранение…</string>
     <string name="saved">Сохранено</string>
     <string name="save_error">Ошибка сохранения. Повторите попытку.</string>
+    <string name="save">Сохранить</string>
 </resources>
