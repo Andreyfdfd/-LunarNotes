@@ -30,4 +30,7 @@
     <string name="rename_group">Rename</string>
     <string name="remove_group">Remove</string>
     <string name="remove_group_warning">Notes will be kept. Only this group and its links will be removed.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_import">Restore (empty database)</string>
+    <string name="backup_done">Backup operation completed</string>
 </resources>
