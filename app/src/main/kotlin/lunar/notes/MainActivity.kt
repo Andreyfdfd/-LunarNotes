@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (editing != null) tr("Редактор", "Editor") else if (trash) stringResource(R.string.trash) else if (foldersPage) stringResource(R.string.folders) else stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                            Text(if (editing != null) tr("Редактор", "Editor") else if (settings) tr("Настройки", "Settings") else if (trash) stringResource(R.string.trash) else if (foldersPage) stringResource(R.string.folders) else stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                             if (editing == null) TextButton(onClick = { settings = !settings }) { Text("⚙") }
                         }
                         if (error) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
@@ -265,6 +265,18 @@ class MainActivity : ComponentActivity() {
                                 textStyle = MaterialTheme.typography.bodyLarge,
                                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
                             Text(tr("Символов: ", "Characters: ") + body.length, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (settings) {
+                            Text(tr("Данные и резервные копии", "Data and backups"), style = MaterialTheme.typography.titleMedium)
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(tr("Заметки хранятся на устройстве.", "Notes are stored on your device."))
+                                    Button(enabled = !busy, onClick = { exportLauncher.launch("LunarNotes-backup.json") }) { Text(stringResource(R.string.backup_export)) }
+                                    OutlinedButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
+                                    Text(tr("Восстановление доступно только в пустой базе.", "Restore is available only in an empty database."), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { settings = false }) { Text(stringResource(R.string.back)) }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!trash && !foldersPage) Button(enabled = !busy, onClick = {
@@ -279,10 +291,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }) { Text(stringResource(R.string.new_note)) }
 
-                            }
-                            if (settings) Row {
-                                TextButton(enabled = !busy, onClick = { exportLauncher.launch("LunarNotes-backup.json") }) { Text(stringResource(R.string.backup_export)) }
-                                TextButton(enabled = !busy && active.isEmpty() && deleted.isEmpty() && folders.isEmpty() && tags.isEmpty(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text(stringResource(R.string.backup_import)) }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (trash && deleted.isNotEmpty()) TextButton(enabled = !busy, onClick = { clearRequested = true }) { Text(tr("Очистить корзину", "Empty trash")) }
