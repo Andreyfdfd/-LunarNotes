@@ -21,6 +21,9 @@ private fun Note.row() = NoteRow(id, title, body, createdAt, updatedAt, pinned, 
 
 @Dao
 abstract class NotesDao {
+    @Query("SELECT * FROM notes ORDER BY id")
+    abstract suspend fun snapshot(): List<NoteRow>
+
     @Query("SELECT * FROM notes WHERE id = :id")
     abstract suspend fun get(id: String): NoteRow?
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -67,6 +70,15 @@ data class NoteTagRow(val noteId: String, val tagId: String)
 
 @Dao
 interface OrganizationDao {
+    @Query("SELECT * FROM folders ORDER BY id")
+    suspend fun snapshotFolders(): List<FolderRow>
+    @Query("SELECT * FROM tags ORDER BY id")
+    suspend fun snapshotTags(): List<TagRow>
+    @Query("SELECT * FROM note_folders ORDER BY noteId")
+    suspend fun snapshotFolderLinks(): List<NoteFolderRow>
+    @Query("SELECT * FROM note_tags ORDER BY noteId, tagId")
+    suspend fun snapshotTagLinks(): List<NoteTagRow>
+
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun renameFolder(id: String, name: String)
     @Query("UPDATE tags SET name = :name WHERE id = :id")
