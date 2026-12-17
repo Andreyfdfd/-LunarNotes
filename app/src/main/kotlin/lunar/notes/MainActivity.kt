@@ -16,7 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import lunar.notes.data.NotesDatabase
+import lunar.notes.data.*
+import java.util.UUID
 import lunar.notes.data.RoomNoteRepository
 import lunar.notes.domain.Note
 
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dao = NotesDatabase.open(this).notes()
         val repo = RoomNoteRepository(dao)
+        val org = NotesDatabase.open(this).organization()
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFFFFDF00), onPrimary = Color(0xFF111114),
@@ -34,6 +36,17 @@ class MainActivity : ComponentActivity() {
                 val active by remember { dao.active() }.collectAsState(initial = emptyList())
                 val deleted by remember { dao.trash() }.collectAsState(initial = emptyList())
                 val scope = rememberCoroutineScope()
+                val folders by remember { org.folders() }.collectAsState(initial = emptyList())
+                val tags by remember { org.tags() }.collectAsState(initial = emptyList())
+                val folderLinks by remember { org.folderLinks() }.collectAsState(initial = emptyList())
+                val tagLinks by remember { org.tagLinks() }.collectAsState(initial = emptyList())
+                var folderFilter by rememberSaveable { mutableStateOf<String?>(null) }
+                var tagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+                var sortTitle by rememberSaveable { mutableStateOf(false) }
+                var organize by remember { mutableStateOf<Note?>(null) }
+                var createKind by remember { mutableStateOf<String?>(null) }
+                var newName by remember { mutableStateOf("") }
+                var filtersOpen by remember { mutableStateOf(false) }
                 var trash by remember { mutableStateOf(false) }
                 var query by remember { mutableStateOf("") }
                 var editing by remember { mutableStateOf<Note?>(null) }
@@ -84,6 +97,62 @@ class MainActivity : ComponentActivity() {
                         save(false)
                     }
                 }
+                fun changeOrg(action: suspend () -> Unit) {
+                    if (busy) return
+                    busy = true
+                    error = false
+                    scope.launch {
+                        try { action() }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) { error = true }
+                        finally { busy = false }
+                    }
+                }
+                if (createKind != null) {
+                    AlertDialog(onDismissRequest = { createKind = null },
+                        title = { Text(stringResource(if (createKind == "folder") R.string.new_folder else R.string.new_tag)) },
+                        text = { OutlinedTextField(newName, { newName = it }, singleLine = true) },
+                        confirmButton = { TextButton(enabled = newName.isNotBlank() && !busy, onClick = {
+                            val name = newName.trim()
+                            val kind = createKind
+                            createKind = null
+                            changeOrg {
+                                if (kind == "folder") org.addFolder(FolderRow(UUID.randomUUID().toString(), name))
+                                else org.addTag(TagRow(UUID.randomUUID().toString(), name))
+                            }
+                        }) { Text(stringResource(R.string.save)) } },
+                        dismissButton = { TextButton(onClick = { createKind = null }) { Text(stringResource(R.string.back)) } })
+                }
+                organize?.let { note ->
+                    AlertDialog(onDismissRequest = { organize = null },
+                        title = { Text(stringResource(R.string.organize)) },
+                        text = {
+                            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                                item { Text(stringResource(R.string.folders)) }
+                                item { TextButton(enabled = !busy, onClick = { changeOrg { org.clearFolder(note.id) } }) { Text(stringResource(R.string.no_folder)) } }
+                                items(folders, key = { "f:" + it.id }) { folder ->
+                                    val selected = folderLinks.any { it.noteId == note.id && it.folderId == folder.id }
+                                    TextButton(enabled = !busy, onClick = { changeOrg { org.assignFolder(NoteFolderRow(note.id, folder.id)) } }) {
+                                        Text((if (selected) "✓ " else "") + folder.name)
+                                    }
+                                }
+                                item { Text(stringResource(R.string.tags)) }
+                                items(tags, key = { "t:" + it.id }) { tag ->
+                                    val selected = tagLinks.any { it.noteId == note.id && it.tagId == tag.id }
+                                    Row {
+                                        Checkbox(selected, enabled = !busy, onCheckedChange = { checked ->
+                                            changeOrg {
+                                                if (checked) org.attachTag(NoteTagRow(note.id, tag.id))
+                                                else org.detachTag(note.id, tag.id)
+                                            }
+                                        })
+                                        Text(tag.name, Modifier.padding(top = 12.dp))
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { organize = null }) { Text(stringResource(R.string.back)) } })
+                }
                 BackHandler(editing != null || trash) {
                     if (editing != null) save(true) else trash = false
                 }
@@ -121,9 +190,29 @@ class MainActivity : ComponentActivity() {
                             }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.search)) }, singleLine = true)
-                            val rows = (if (trash) deleted else active).filter {
-                                it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true)
+                            Row {
+                                TextButton(onClick = { newName = ""; createKind = "folder" }) { Text(stringResource(R.string.new_folder)) }
+                                TextButton(onClick = { newName = ""; createKind = "tag" }) { Text(stringResource(R.string.new_tag)) }
+                                TextButton(onClick = { filtersOpen = !filtersOpen }) { Text(stringResource(R.string.filters)) }
                             }
+                            if (filtersOpen) {
+                                LazyColumn(Modifier.heightIn(max = 180.dp)) {
+                                    item { TextButton(onClick = { folderFilter = null; tagFilter = null }) { Text(stringResource(R.string.all_notes)) } }
+                                    items(folders, key = { "f:" + it.id }) { folder ->
+                                        TextButton(onClick = { folderFilter = if (folderFilter == folder.id) null else folder.id }) { Text((if (folderFilter == folder.id) "✓ " else "") + folder.name) }
+                                    }
+                                    items(tags, key = { "t:" + it.id }) { tag ->
+                                        TextButton(onClick = { tagFilter = if (tagFilter == tag.id) null else tag.id }) { Text((if (tagFilter == tag.id) "✓ #" else "#") + tag.name) }
+                                    }
+                                }
+                                TextButton(onClick = { sortTitle = !sortTitle }) { Text(stringResource(if (sortTitle) R.string.sort_title else R.string.sort_recent)) }
+                            }
+                            val filtered = (if (trash) deleted else active).filter {
+                                (folderFilter == null || folderLinks.any { link -> link.noteId == it.id && link.folderId == folderFilter }) &&
+                                (tagFilter == null || tagLinks.any { link -> link.noteId == it.id && link.tagId == tagFilter }) && (
+                                it.title.contains(query, ignoreCase = true) || it.body.contains(query, ignoreCase = true))
+                            }
+                            val rows = if (sortTitle) filtered.sortedWith(compareByDescending<NoteRow> { it.pinned }.thenBy { it.title.lowercase() }) else filtered
                             if (rows.isEmpty()) Text(stringResource(R.string.empty))
                             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(rows, key = { it.id }) { row ->
@@ -134,6 +223,7 @@ class MainActivity : ComponentActivity() {
                                                 Text(note.title.ifBlank { stringResource(R.string.untitled) })
                                             }
                                             Text(note.body.take(180), maxLines = 3)
+                                            if (!trash) TextButton(onClick = { organize = note }) { Text(stringResource(R.string.organize)) }
                                             Row {
                                                 if (!trash) TextButton(enabled = !busy, onClick = {
                                                     busy = true
