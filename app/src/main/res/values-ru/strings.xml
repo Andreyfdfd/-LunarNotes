@@ -27,4 +27,7 @@
     <string name="all_notes">Все заметки</string>
     <string name="sort_title">По заголовку</string>
     <string name="sort_recent">По времени</string>
+    <string name="rename_group">Переименовать</string>
+    <string name="remove_group">Удалить</string>
+    <string name="remove_group_warning">Заметки сохранятся. Будет удалена только группа и её связи.</string>
 </resources>
