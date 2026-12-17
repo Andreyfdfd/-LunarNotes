@@ -1,1 +1,19 @@
-<resources><string name="app_name">Lunar Notes</string><string name="foundation">Технический прототип — хранение заметок ещё не реализовано.</string></resources>
+<resources>
+    <string name="app_name">Lunar Notes</string>
+    <string name="search">Поиск заметок</string>
+    <string name="new_note">Новая заметка</string>
+    <string name="trash">Корзина</string>
+    <string name="notes">Заметки</string>
+    <string name="title">Заголовок</string>
+    <string name="body">Текст заметки</string>
+    <string name="back">Назад</string>
+    <string name="pin">Закрепить</string>
+    <string name="unpin">Открепить</string>
+    <string name="restore">Восстановить</string>
+    <string name="delete">В корзину</string>
+    <string name="empty">Нет заметок</string>
+    <string name="untitled">Без названия</string>
+    <string name="saving">Сохранение…</string>
+    <string name="saved">Сохранено</string>
+    <string name="save_error">Ошибка сохранения. Повторите попытку.</string>
+</resources>
