@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
                 var organize by remember { mutableStateOf<Note?>(null) }
                 var createKind by remember { mutableStateOf<String?>(null) }
                 var newName by remember { mutableStateOf("") }
+                var renameId by remember { mutableStateOf<String?>(null) }
+                var removal by remember { mutableStateOf<Triple<String,String,String>?>(null) }
                 var filtersOpen by remember { mutableStateOf(false) }
                 var trash by remember { mutableStateOf(false) }
                 var query by remember { mutableStateOf("") }
@@ -115,13 +117,30 @@ class MainActivity : ComponentActivity() {
                         confirmButton = { TextButton(enabled = newName.isNotBlank() && !busy, onClick = {
                             val name = newName.trim()
                             val kind = createKind
+                            val id = renameId
+                            renameId = null
                             createKind = null
                             changeOrg {
-                                if (kind == "folder") org.addFolder(FolderRow(UUID.randomUUID().toString(), name))
+                                if (id != null) {
+                                    if (kind == "folder") org.renameFolder(id, name) else org.renameTag(id, name)
+                                } else if (kind == "folder") org.addFolder(FolderRow(UUID.randomUUID().toString(), name))
                                 else org.addTag(TagRow(UUID.randomUUID().toString(), name))
                             }
                         }) { Text(stringResource(R.string.save)) } },
                         dismissButton = { TextButton(onClick = { createKind = null }) { Text(stringResource(R.string.back)) } })
+                }
+                removal?.let { (kind, id, name) ->
+                    AlertDialog(onDismissRequest = { removal = null },
+                        title = { Text(name) },
+                        text = { Text(stringResource(R.string.remove_group_warning)) },
+                        confirmButton = { TextButton(enabled = !busy, onClick = {
+                            removal = null
+                            changeOrg {
+                                if (kind == "folder") { org.deleteFolder(id); if (folderFilter == id) folderFilter = null }
+                                else { org.deleteTag(id); if (tagFilter == id) tagFilter = null }
+                            }
+                        }) { Text(stringResource(R.string.remove_group)) } },
+                        dismissButton = { TextButton(onClick = { removal = null }) { Text(stringResource(R.string.back)) } })
                 }
                 organize?.let { note ->
                     AlertDialog(onDismissRequest = { organize = null },
@@ -191,7 +210,7 @@ class MainActivity : ComponentActivity() {
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.search)) }, singleLine = true)
                             Row {
-                                TextButton(onClick = { newName = ""; createKind = "folder" }) { Text(stringResource(R.string.new_folder)) }
+                                TextButton(onClick = { renameId = null; newName = ""; createKind = "folder" }) { Text(stringResource(R.string.new_folder)) }
                                 TextButton(onClick = { newName = ""; createKind = "tag" }) { Text(stringResource(R.string.new_tag)) }
                                 TextButton(onClick = { filtersOpen = !filtersOpen }) { Text(stringResource(R.string.filters)) }
                             }
@@ -199,10 +218,18 @@ class MainActivity : ComponentActivity() {
                                 LazyColumn(Modifier.heightIn(max = 180.dp)) {
                                     item { TextButton(onClick = { folderFilter = null; tagFilter = null }) { Text(stringResource(R.string.all_notes)) } }
                                     items(folders, key = { "f:" + it.id }) { folder ->
-                                        TextButton(onClick = { folderFilter = if (folderFilter == folder.id) null else folder.id }) { Text((if (folderFilter == folder.id) "✓ " else "") + folder.name) }
+                                        Row {
+                                            TextButton(modifier = Modifier.weight(1f), onClick = { folderFilter = if (folderFilter == folder.id) null else folder.id }) { Text((if (folderFilter == folder.id) "✓ " else "") + folder.name) }
+                                            TextButton(onClick = { renameId = folder.id; newName = folder.name; createKind = "folder" }) { Text(stringResource(R.string.rename_group)) }
+                                            TextButton(onClick = { removal = Triple("folder", folder.id, folder.name) }) { Text(stringResource(R.string.remove_group)) }
+                                        }
                                     }
                                     items(tags, key = { "t:" + it.id }) { tag ->
-                                        TextButton(onClick = { tagFilter = if (tagFilter == tag.id) null else tag.id }) { Text((if (tagFilter == tag.id) "✓ #" else "#") + tag.name) }
+                                        Row {
+                                            TextButton(modifier = Modifier.weight(1f), onClick = { tagFilter = if (tagFilter == tag.id) null else tag.id }) { Text((if (tagFilter == tag.id) "✓ #" else "#") + tag.name) }
+                                            TextButton(onClick = { renameId = tag.id; newName = tag.name; createKind = "tag" }) { Text(stringResource(R.string.rename_group)) }
+                                            TextButton(onClick = { removal = Triple("tag", tag.id, tag.name) }) { Text(stringResource(R.string.remove_group)) }
+                                        }
                                     }
                                 }
                                 TextButton(onClick = { sortTitle = !sortTitle }) { Text(stringResource(if (sortTitle) R.string.sort_title else R.string.sort_recent)) }
