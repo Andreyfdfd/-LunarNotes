@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import lunar.notes.domain.Note
 import org.junit.*
 import org.junit.runner.RunWith
@@ -29,6 +30,25 @@ class NotesDatabaseTest {
         Assert.assertTrue(repo.save(edited, 0))
         Assert.assertFalse(repo.save(original.edit("Stale", "", 3), 0))
         Assert.assertEquals(edited, repo.get(original.id))
+    }
+
+    @Test fun organizationPreservesNotes() = runBlocking {
+        val note = Note(title = "Keep", createdAt = 1)
+        Assert.assertTrue(repo.save(note, null))
+        val org = db.organization()
+        org.addFolder(FolderRow("f", "Folder"))
+        org.addTag(TagRow("t", "Tag"))
+        org.assignFolder(NoteFolderRow(note.id, "f"))
+        org.attachTag(NoteTagRow(note.id, "t"))
+        org.renameFolder("f", "Renamed")
+        org.renameTag("t", "Renamed tag")
+        Assert.assertEquals("Renamed", org.folders().first().single().name)
+        Assert.assertEquals("Renamed tag", org.tags().first().single().name)
+        org.deleteFolder("f")
+        org.deleteTag("t")
+        Assert.assertTrue(org.folderLinks().first().isEmpty())
+        Assert.assertTrue(org.tagLinks().first().isEmpty())
+        Assert.assertEquals(note, repo.get(note.id))
     }
 
     @Test fun trashAndRestore() = runBlocking {
