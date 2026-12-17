@@ -21,6 +21,12 @@ private fun Note.row() = NoteRow(id, title, body, createdAt, updatedAt, pinned, 
 
 @Dao
 abstract class NotesDao {
+    @Query("DELETE FROM notes WHERE id = :id AND trashedAt IS NOT NULL")
+    abstract suspend fun permanentlyDelete(id: String): Int
+
+    @Query("DELETE FROM notes WHERE trashedAt IS NOT NULL")
+    abstract suspend fun emptyTrash(): Int
+
     @Query("SELECT * FROM notes ORDER BY id")
     abstract suspend fun snapshot(): List<NoteRow>
 
