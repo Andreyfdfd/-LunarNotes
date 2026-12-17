@@ -27,4 +27,7 @@
     <string name="all_notes">All notes</string>
     <string name="sort_title">Sort: title</string>
     <string name="sort_recent">Sort: recent</string>
+    <string name="rename_group">Rename</string>
+    <string name="remove_group">Remove</string>
+    <string name="remove_group_warning">Notes will be kept. Only this group and its links will be removed.</string>
 </resources>
