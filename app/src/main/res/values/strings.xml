@@ -17,4 +17,14 @@
     <string name="saved">Saved</string>
     <string name="save_error">Save failed. Try again.</string>
     <string name="save">Save</string>
+    <string name="new_folder">New folder</string>
+    <string name="new_tag">New tag</string>
+    <string name="organize">Organize</string>
+    <string name="folders">Folders</string>
+    <string name="no_folder">No folder</string>
+    <string name="tags">Tags</string>
+    <string name="filters">Filters</string>
+    <string name="all_notes">All notes</string>
+    <string name="sort_title">Sort: title</string>
+    <string name="sort_recent">Sort: recent</string>
 </resources>
