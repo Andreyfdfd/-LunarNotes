@@ -20,3 +20,8 @@
 - Перед публикацией сборок проведи аудит зависимостей, ресурсов и транзитивных лицензий. Соблюдай GPL/LGPL и иные применимые условия, предоставляй соответствующие исходники и уведомления, когда это требуется. MIT собственного кода не означает MIT всей сборки. Не объявляй релиз готовым до выполнения этих обязанностей.
 - Lunar Live Validation: резервирование, изолированные тесты, прогресс PowerShell, откат при провале и автоматический запуск приложения после успешных проверок для визуальной приёмки (где применимо).
 - Стандарт действует только для MusicLocal, LunarDownloader, LunarConverter, LunarShell, Lunar-Web, LunarBooks и будущих явно утверждённых продуктов Lunar; не распространяй его на независимые проекты.
+
+## PC-first Development & Validation (owner requirement, 2026-12-17)
+- Current primary development, builds, tests and visual acceptance run on owner's Windows PC using existing connected local tooling. Inspect established MusicLocal Android scripts and workflows before introducing alternatives. Discover actual SDK/JDK/ADB/emulator/device availability; do not assume remote GitHub access implies local PC access.
+- GitHub Actions is supplementary, not a substitute for local acceptance. Use isolated profiles, backups, progress-reporting PowerShell, checksums and actual test logs. Use emulator or connected Android device when available; distinguish emulator from physical-device results.
+- Future: after Lunar Shell Windows matures and Android port exists, evaluate on-device agent-driven repository work, testing and builds. Preserve portable CLI workflows; no mandatory root. Validate Android toolchain limitations before promising full parity.
