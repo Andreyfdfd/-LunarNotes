@@ -248,14 +248,23 @@ class MainActivity : ComponentActivity() {
                         if (error) Text(stringResource(R.string.save_error), color = MaterialTheme.colorScheme.error)
                         if (backupDone && !error) Text(stringResource(R.string.backup_done))
                         if (editing != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { save(true) }, enabled = !busy) { Text(stringResource(R.string.back)) }
-                                Button(onClick = { save(true) }, enabled = !busy) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { save(true) }) { Text(stringResource(R.string.back)) }
+                                Spacer(Modifier.weight(1f))
+                                Text(if (busy) stringResource(R.string.saving) else if (error) tr("Не сохранено", "Not saved") else if (editing?.title == title && editing?.body == body) tr("Сохранено", "Saved") else tr("Изменения", "Changes"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Spacer(Modifier.width(8.dp))
+                                Button(onClick = { save(true) }) { Text(stringResource(R.string.save)) }
                             }
-                            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(),
-                                label = { Text(stringResource(R.string.title)) }, singleLine = true, enabled = !busy)
-                            OutlinedTextField(body, { body = it }, Modifier.fillMaxWidth().weight(1f),
-                                label = { Text(stringResource(R.string.body)) }, enabled = !busy)
+                            TextField(title, { title = it }, Modifier.fillMaxWidth(),
+                                placeholder = { Text(stringResource(R.string.title)) }, singleLine = true,
+                                textStyle = MaterialTheme.typography.headlineSmall, enabled = !busy,
+                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent))
+                            HorizontalDivider(color = Color(0xFF303036))
+                            TextField(body, { body = it }, Modifier.fillMaxWidth().weight(1f),
+                                placeholder = { Text(stringResource(R.string.body)) }, enabled = !busy,
+                                textStyle = MaterialTheme.typography.bodyLarge,
+                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                            Text(tr("Символов: ", "Characters: ") + body.length, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!trash && !foldersPage) Button(enabled = !busy, onClick = {
