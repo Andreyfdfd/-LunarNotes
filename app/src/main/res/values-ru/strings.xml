@@ -30,4 +30,7 @@
     <string name="rename_group">Переименовать</string>
     <string name="remove_group">Удалить</string>
     <string name="remove_group_warning">Заметки сохранятся. Будет удалена только группа и её связи.</string>
+    <string name="backup_export">Создать копию</string>
+    <string name="backup_import">Восстановить (пустая база)</string>
+    <string name="backup_done">Операция резервного копирования завершена</string>
 </resources>
