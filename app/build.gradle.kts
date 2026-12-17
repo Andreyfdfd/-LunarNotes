@@ -1,7 +1,7 @@
 plugins {
     id("com.android.application")
     kotlin("android")
-    kotlin("kapt") version "2.0.21"
+    kotlin("kapt")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
